@@ -9,15 +9,20 @@
 <button class="alt" id="nophoto">امسح الصورة</button>
 <h2>معلوماتي</h2><div id="info"></div><button class="alt" id="addInfo">+ ضيف معلومة</button>
 <h2>السوشيال ميديا</h2><div id="links"></div><button class="alt" id="addLink">+ ضيف لينك</button>
-<button id="save">احفظ ونزّل data.js</button>
+<h2>الحفظ على الموقع</h2>
+<input id="token" type="password" placeholder="GitHub token" dir="ltr" autocomplete="off">
+<button id="publish">احفظ على الموقع</button>
+<button class="alt" id="forget">امسح الـ token من الجهاز ده</button>
+<button class="alt" id="save">نزّل نسخة احتياطية</button>
 <h2>اعمل الـ QR</h2>
 <input id="url" placeholder="لينك صفحتك بعد الرفع" dir="ltr">
 <button id="make">اعمل QR</button><div id="qr"></div>
 </main>
 <script src="data.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="qrcode.min.js"></script>
 <script>
-const p = window.PROFILE, $ = id => document.getElementById(id);
+let p = window.PROFILE;
+const $ = id => document.getElementById(id);
 const fields = ['name','bio','phone','whatsapp'];
 fields.forEach(f => { $(f).value = p[f]; $(f).oninput = e => p[f] = e.target.value; });
 function list(box, arr, a, b, ph1, ph2) {
@@ -57,6 +62,42 @@ $('save').onclick = () => {
   const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(blob), download: 'data.js'});
   document.body.appendChild(a); a.click(); a.remove();
 };
+const owner = location.hostname.split('.')[0], repo = location.pathname.split('/')[1];
+const api = `https://api.github.com/repos/${owner}/${repo}/contents/data.js`;
+const text = () => 'window.PROFILE = ' + JSON.stringify(p, null, 2) + ';\n';
+async function gh(options = {}) {
+  const res = await fetch(api, {...options, cache: 'no-store', headers: {Authorization: 'Bearer ' + $('token').value.trim(), Accept: 'application/vnd.github+json'}});
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+const encode = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(''));
+const decode = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function load() {
+  if (!$('token').value) return;
+  $('publish').disabled = true;
+  try {
+    const js = decode((await gh()).content);
+    p = JSON.parse(js.slice(js.indexOf('{'), js.lastIndexOf('}') + 1));
+    fields.forEach(f => $(f).value = p[f]);
+    draw();
+  } catch (e) { alert('معرفتش أجيب البيانات، راجع الـ token (' + e.message + ')'); }
+  $('publish').disabled = false;
+}
+$('token').value = localStorage.getItem('ghToken') || '';
+$('token').onchange = load;
+load();
+$('publish').onclick = async () => {
+  if (!$('token').value) return alert('حط الـ token الأول');
+  $('publish').disabled = true;
+  try {
+    const {sha} = await gh();
+    await gh({method: 'PUT', body: JSON.stringify({message: 'update profile', content: encode(text()), sha})});
+    localStorage.setItem('ghToken', $('token').value.trim());
+    alert('اتحفظ، هيظهر على الموقع خلال دقيقة أو اتنين');
+  } catch (e) { alert('الحفظ فشل (' + e.message + ')'); }
+  $('publish').disabled = false;
+};
+$('forget').onclick = () => { localStorage.removeItem('ghToken'); $('token').value = ''; };
 $('make').onclick = () => {
   const u = $('url').value.trim();
   if (!/^https:\/\//.test(u)) return alert('اكتب اللينك كامل ويبدأ بـ https://');
