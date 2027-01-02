@@ -6,26 +6,18 @@ window.PROFILE = {
   "whatsapp": "201000000000",
   "info": [
     {
-      "label": "الشغل",
-      "value": "اكتب شغلك هنا"
+      "label": "yousefahmed9100@gamil.com",
+      "value": "in progress"
     }
   ],
   "links": [
     {
       "label": "Facebook",
-      "url": "https://facebook.com/"
+      "url": "https://www.facebook.com/yousef.ahmed.265938"
     },
     {
       "label": "Instagram",
-      "url": "https://instagram.com/"
-    },
-    {
-      "label": "TikTok",
-      "url": "https://tiktok.com/"
-    },
-    {
-      "label": "GitHub",
-      "url": "https://github.com/"
+      "url": "https://www.instagram.com/mg_youk/"
     }
   ]
 };
