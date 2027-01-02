@@ -1,0 +1,107 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>تعديل المعلومات</title></head><body><main>
+<h1>تعديل المعلومات</h1>
+<input id="name" placeholder="الاسم">
+<textarea id="bio" placeholder="نبذة"></textarea>
+<input id="phone" placeholder="رقم الموبايل +20..." dir="ltr">
+<input id="whatsapp" placeholder="رقم الواتساب 20..." dir="ltr">
+<h2>الصورة</h2>
+<input type="file" id="photo" accept="image/*">
+<button class="alt" id="nophoto">امسح الصورة</button>
+<h2>معلوماتي</h2><div id="info"></div><button class="alt" id="addInfo">+ ضيف معلومة</button>
+<h2>السوشيال ميديا</h2><div id="links"></div><button class="alt" id="addLink">+ ضيف لينك</button>
+<h2>الحفظ على الموقع</h2>
+<input id="token" type="password" placeholder="GitHub token" dir="ltr" autocomplete="off">
+<button id="publish">احفظ على الموقع</button>
+<button class="alt" id="forget">امسح الـ token من الجهاز ده</button>
+<button class="alt" id="save">نزّل نسخة احتياطية</button>
+<h2>اعمل الـ QR</h2>
+<input id="url" placeholder="لينك صفحتك بعد الرفع" dir="ltr">
+<button id="make">اعمل QR</button><div id="qr"></div>
+</main>
+<script src="data.js"></script>
+<script src="qrcode.min.js"></script>
+<script>
+let p = window.PROFILE;
+const $ = id => document.getElementById(id);
+const fields = ['name','bio','phone','whatsapp'];
+fields.forEach(f => { $(f).value = p[f]; $(f).oninput = e => p[f] = e.target.value; });
+function list(box, arr, a, b, ph1, ph2) {
+  $(box).textContent = '';
+  arr.forEach((item, n) => {
+    const row = document.createElement('div'); row.className = 'row';
+    for (const [k, ph] of [[a, ph1], [b, ph2]]) {
+      const i = Object.assign(document.createElement('input'), {value: item[k], placeholder: ph, dir: 'auto', oninput: () => item[k] = i.value});
+      row.appendChild(i);
+    }
+    row.appendChild(Object.assign(document.createElement('button'), {className: 'alt', textContent: 'امسح', onclick() { arr.splice(n, 1); draw(); }}));
+    $(box).appendChild(row);
+  });
+}
+function draw() {
+  list('info', p.info, 'label', 'value', 'العنوان (مثلاً: الإيميل)', 'القيمة');
+  list('links', p.links, 'label', 'url', 'اسم الموقع', 'https://...');
+}
+draw();
+$('addInfo').onclick = () => { p.info.push({label: '', value: ''}); draw(); };
+$('addLink').onclick = () => { p.links.push({label: '', url: ''}); draw(); };
+$('nophoto').onclick = () => { p.photo = ''; $('photo').value = ''; };
+$('photo').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 400;
+    const s = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 400, 400);
+    p.photo = c.toDataURL('image/jpeg', 0.85);
+    alert('الصورة اتضافت، متنساش تحفظ');
+  };
+  img.src = URL.createObjectURL(file);
+};
+$('save').onclick = () => {
+  const blob = new Blob(['window.PROFILE = ' + JSON.stringify(p, null, 2) + ';\n'], {type: 'text/javascript'});
+  const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(blob), download: 'data.js'});
+  document.body.appendChild(a); a.click(); a.remove();
+};
+const owner = location.hostname.split('.')[0], repo = location.pathname.split('/')[1];
+const api = `https://api.github.com/repos/${owner}/${repo}/contents/data.js`;
+const text = () => 'window.PROFILE = ' + JSON.stringify(p, null, 2) + ';\n';
+async function gh(options = {}) {
+  const res = await fetch(api, {...options, cache: 'no-store', headers: {Authorization: 'Bearer ' + $('token').value.trim(), Accept: 'application/vnd.github+json'}});
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+const encode = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(''));
+const decode = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function load() {
+  if (!$('token').value) return;
+  $('publish').disabled = true;
+  try {
+    const js = decode((await gh()).content);
+    p = JSON.parse(js.slice(js.indexOf('{'), js.lastIndexOf('}') + 1));
+    fields.forEach(f => $(f).value = p[f]);
+    draw();
+  } catch (e) { alert('معرفتش أجيب البيانات، راجع الـ token (' + e.message + ')'); }
+  $('publish').disabled = false;
+}
+$('token').value = localStorage.getItem('ghToken') || '';
+$('token').onchange = load;
+load();
+$('publish').onclick = async () => {
+  if (!$('token').value) return alert('حط الـ token الأول');
+  $('publish').disabled = true;
+  try {
+    const {sha} = await gh();
+    await gh({method: 'PUT', body: JSON.stringify({message: 'update profile', content: encode(text()), sha})});
+    localStorage.setItem('ghToken', $('token').value.trim());
+    alert('اتحفظ، هيظهر على الموقع خلال دقيقة أو اتنين');
+  } catch (e) { alert('الحفظ فشل (' + e.message + ')'); }
+  $('publish').disabled = false;
+};
+$('forget').onclick = () => { localStorage.removeItem('ghToken'); $('token').value = ''; };
+$('make').onclick = () => {
+  const u = $('url').value.trim();
+  if (!/^https:\/\//.test(u)) return alert('اكتب اللينك كامل ويبدأ بـ https://');
+  $('qr').textContent = '';
+  new QRCode($('qr'), {text: u, width: 256, height: 256});
+};
+</script></body></html>

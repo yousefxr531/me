@@ -1,0 +1,26 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>صفحتي</title></head><body><main id="app"></main><script src="data.js"></script>
+<script>
+const p = window.PROFILE, app = document.getElementById('app');
+function add(tag, props = {}, parent = app) {
+  const e = Object.assign(document.createElement(tag), props);
+  parent.appendChild(e); return e;
+}
+const safe = u => /^https?:\/\//i.test(u);
+document.title = p.name;
+if (p.photo) add('img', {src: p.photo, className: 'avatar', alt: p.name});
+else add('div', {className: 'avatar', textContent: p.name.charAt(0)});
+add('h1', {textContent: p.name});
+add('p', {textContent: p.bio});
+if (p.phone) add('a', {className: 'btn', href: 'tel:' + p.phone, textContent: 'اتصل بيا'});
+if (p.whatsapp) add('a', {className: 'btn', href: 'https://wa.me/' + p.whatsapp.replace(/\D/g, ''), textContent: 'واتساب'});
+add('button', {className: 'alt', textContent: 'احفظ جهة الاتصال', onclick() {
+  const esc = s => s.replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
+  const v = ['BEGIN:VCARD','VERSION:3.0','FN:' + esc(p.name),'N:' + esc(p.name) + ';;;;','TEL;TYPE=CELL:' + p.phone,'END:VCARD'].join('\r\n');
+  add('a', {href: URL.createObjectURL(new Blob([v], {type: 'text/vcard'})), download: 'contact.vcf'}).click();
+}});
+for (const i of p.info) {
+  const r = add('div', {className: 'row'});
+  add('small', {textContent: i.label}, r); add('span', {textContent: i.value}, r);
+}
+for (const l of p.links) if (safe(l.url)) add('a', {className: 'btn alt', href: l.url, textContent: l.label, target: '_blank', rel: 'noopener'});
+</script></body></html>
